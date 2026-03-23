@@ -1,0 +1,43 @@
+# Data
+data/raw/
+data/processed/
+
+# Models
+models/*.joblib
+models/*.pkl
+models/*.pt
+models/*.onnx
+
+# Reports (keep structure, ignore generated files)
+reports/*.html
+reports/*.csv
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Python
+__pycache__/
+*.pyc
+*.egg-info/
+.eggs/
+dist/
+build/
+
+# Virtual env
+.venv/
+venv/
+env/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+wandb/
+mlruns/

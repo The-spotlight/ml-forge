@@ -1,0 +1,38 @@
+[project]
+name = "ml-forge"
+version = "0.1.0"
+description = "BBT AI/ML Pipeline — 特征工程、模型训练、评估推理"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+dependencies = [
+    "scikit-learn>=1.4",
+    "pandas>=2.1",
+    "numpy>=1.26",
+    "joblib>=1.3",
+    "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+xgboost = ["xgboost>=2.0"]
+lightgbm = ["lightgbm>=4.0"]
+dev = [
+    "pytest>=7.0",
+    "pytest-cov",
+    "ruff",
+    "jupyter",
+]
+all = [
+    "seed2.0-ml-pipeline[xgboost,lightgbm,dev]",
+]
+
+[project.scripts]
+seed2.0 = "src.pipeline:main"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-v --tb=short"

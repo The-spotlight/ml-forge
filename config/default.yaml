@@ -1,0 +1,67 @@
+# 默认配置
+
+project:
+  name: "ml-forge"
+  version: "0.1.0"
+  seed: 42
+
+data:
+  raw_path: "data/raw/"
+  processed_path: "data/processed/"
+  test_size: 0.2
+  val_size: 0.1
+  target_column: "target"
+
+features:
+  # 数值特征处理
+  numeric:
+    strategy: "standard"  # standard | minmax | robust
+    handle_missing: "median"
+  # 类别特征处理
+  categorical:
+    strategy: "onehot"    # onehot | ordinal | target
+    handle_missing: "most_frequent"
+    max_categories: 50
+  # 特征选择
+  selection:
+    method: "mutual_info" # mutual_info | f_classif | chi2
+    top_k: 20
+
+model:
+  type: "random_forest"   # random_forest | xgboost | lightgbm | logistic
+  params:
+    random_forest:
+      n_estimators: 100
+      max_depth: 10
+      min_samples_split: 5
+    xgboost:
+      n_estimators: 200
+      max_depth: 6
+      learning_rate: 0.1
+    logistic:
+      C: 1.0
+      max_iter: 1000
+      solver: "lbfgs"
+  # 超参搜索
+  hyperopt:
+    enabled: false
+    method: "optuna"       # optuna | grid | random
+    n_trials: 50
+    scoring: "f1"
+
+training:
+  cv_folds: 5
+  scoring: "f1_weighted"
+  early_stopping_rounds: 10
+
+evaluation:
+  task: "classification"   # classification | regression
+  metrics:
+    classification: ["accuracy", "precision", "recall", "f1", "roc_auc", "confusion_matrix"]
+    regression: ["mse", "rmse", "mae", "r2", "mape"]
+  report_path: "reports/"
+
+inference:
+  model_path: "models/best_model.joblib"
+  batch_size: 256
+  threshold: 0.5

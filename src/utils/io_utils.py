@@ -1,0 +1,47 @@
+"""
+IO 工具 — 配置加载、序列化、日志
+"""
+from __future__ import annotations
+
+import logging
+import sys
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+
+def load_config(config_path: str | Path) -> dict[str, Any]:
+    """加载 YAML 配置"""
+    with open(config_path) as f:
+        return yaml.safe_load(f)
+
+
+def setup_logging(
+    level: str = "INFO",
+    log_file: str | Path | None = None,
+) -> logging.Logger:
+    """配置日志"""
+    fmt = "%(asctime)s [%(levelname)s] %(name)s: %(message)s"
+    handlers = [logging.StreamHandler(sys.stdout)]
+
+    if log_file:
+        Path(log_file).parent.mkdir(parents=True, exist_ok=True)
+        handlers.append(logging.FileHandler(log_file))
+
+    logging.basicConfig(level=getattr(logging, level.upper()), format=fmt, handlers=handlers)
+    return logging.getLogger("seed2.0")
+
+
+def set_seed(seed: int = 42) -> None:
+    """设置全局随机种子"""
+    import random
+    import numpy as np
+    random.seed(seed)
+    np.random.seed(seed)
+    try:
+        import torch
+        torch.manual_seed(seed)
+        torch.cuda.manual_seed_all(seed)
+    except ImportError:
+        pass
