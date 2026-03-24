@@ -106,3 +106,177 @@ class TestEvaluator:
         assert "mse" in results
         assert "r2" in results
         assert results["r2"] > 0.9
+
+
+class TestBug1HighCardinalityColumns:
+    """Bug #1: 高基数类别列静默丢弃问题"""
+
+    def test_high_cardinality_column_dropped_with_warning(self, caplog):
+        """验证高基数列被丢弃并输出警告"""
+        import logging
+        caplog.set_level(logging.WARNING)
+
+        np.random.seed(42)
+        df = pd.DataFrame({
+            "num1": np.random.randn(100),
+            "num2": np.random.randn(100),
+            "num3": np.random.randn(100),
+            "high_card_cat": [f"cat_{i}" for i in range(70)] + [f"cat_{i}" for i in range(30)],
+            "target": np.random.randint(0, 2, 100),
+        })
+
+        pp = DataPreprocessor(max_categories=50)
+        X_out = pp.fit_transform(df.drop(columns=["target"]))
+        feature_names = pp.get_feature_names_out()
+
+        assert "high_card_cat" not in " ".join(feature_names)
+        assert any("Dropped" in record.message for record in caplog.records)
+        assert any("high_card_cat" in record.message for record in caplog.records)
+
+    def test_max_categories_none_retains_all_columns(self):
+        """验证 max_categories=None 保留所有类别列"""
+        np.random.seed(42)
+        df = pd.DataFrame({
+            "num1": np.random.randn(100),
+            "high_card_cat": [f"cat_{i % 70}" for i in range(100)],
+            "target": np.random.randint(0, 2, 100),
+        })
+
+        pp = DataPreprocessor(max_categories=None)
+        X_out = pp.fit_transform(df.drop(columns=["target"]))
+        feature_names = pp.get_feature_names_out()
+
+        assert any("high_card_cat" in name for name in feature_names)
+
+    def test_low_cardinality_column_retained(self):
+        """验证低基数列被正常保留"""
+        np.random.seed(42)
+        df = pd.DataFrame({
+            "num1": np.random.randn(100),
+            "low_card_cat": np.random.choice(["A", "B", "C"], 100),
+            "target": np.random.randint(0, 2, 100),
+        })
+
+        pp = DataPreprocessor(max_categories=50)
+        X_out = pp.fit_transform(df.drop(columns=["target"]))
+        feature_names = pp.get_feature_names_out()
+
+        assert any("low_card_cat" in name for name in feature_names)
+
+
+class TestBug2FeatureSelectionKMismatch:
+    """Bug #2: 特征选择后特征名与维度不匹配问题"""
+
+    def test_top_k_greater_than_features_with_warning(self, caplog):
+        """验证 top_k 大于实际特征数时输出警告"""
+        import logging
+        caplog.set_level(logging.WARNING)
+
+        X = np.random.randn(100, 10)
+        y = np.random.randint(0, 2, 100)
+        feature_names = [f"feat_{i}" for i in range(10)]
+
+        fe = FeatureEngineer(top_k=50)
+        X_sel, indices = fe.select_features(X, y, feature_names)
+
+        assert X_sel.shape[1] == 10
+        assert len(indices) == 10
+        assert any("Requested top_k=50" in record.message for record in caplog.records)
+        assert any("only 10 available" in record.message for record in caplog.records)
+
+    def test_actual_k_stored_correctly(self):
+        """验证实际使用的 k 值被正确存储"""
+        X = np.random.randn(100, 15)
+        y = np.random.randint(0, 2, 100)
+
+        fe = FeatureEngineer(top_k=50)
+        X_sel, indices = fe.select_features(X, y)
+
+        assert hasattr(fe, "_actual_k")
+        assert fe._actual_k == 15
+
+    def test_feature_names_aligned_with_selection(self):
+        """验证特征名与选择结果对齐"""
+        X = np.random.randn(100, 10)
+        y = np.random.randint(0, 2, 100)
+        feature_names = [f"feat_{i}" for i in range(10)]
+
+        fe = FeatureEngineer(top_k=5)
+        X_sel, indices = fe.select_features(X, y, feature_names)
+
+        selected_names = [feature_names[i] for i in indices]
+        assert len(selected_names) == X_sel.shape[1]
+        assert len(selected_names) == 5
+
+
+class TestBug3SmallDatasetCV:
+    """Bug #3: 交叉验证在小数据集上报 ValueError"""
+
+    def test_small_dataset_with_imbalanced_classes(self, caplog):
+        """验证小数据集不均衡类别自动降级"""
+        import logging
+        caplog.set_level(logging.WARNING)
+
+        X = np.random.randn(30, 5)
+        y = np.array([0] * 20 + [1] * 8 + [2] * 2)
+
+        trainer = ModelTrainer(task="classification", cv_folds=5)
+        cv_results = trainer.cross_validate(X, y)
+
+        assert "mean_score" in cv_results
+        assert "cv_folds" in cv_results
+        assert cv_results["cv_folds"] < 5
+        assert any("Small dataset" in record.message for record in caplog.records)
+
+    def test_very_small_dataset_uses_leave_one_out(self, caplog):
+        """验证极小数据集使用 LeaveOneOut"""
+        import logging
+        caplog.set_level(logging.INFO)
+
+        X = np.random.randn(8, 3)
+        y = np.array([0, 0, 0, 0, 1, 1, 1, 2])
+
+        trainer = ModelTrainer(task="classification", cv_folds=5)
+        cv_results = trainer.cross_validate(X, y)
+
+        assert cv_results["cv_folds"] == 8
+        assert any("LeaveOneOut" in record.message for record in caplog.records)
+
+    def test_single_sample_class_adjusts_folds(self, caplog):
+        """验证单样本类别自动调整 fold 数"""
+        import logging
+        caplog.set_level(logging.WARNING)
+
+        X = np.random.randn(20, 4)
+        y = np.array([0] * 15 + [1] * 4 + [2])
+
+        trainer = ModelTrainer(task="classification", cv_folds=5)
+        cv_results = trainer.cross_validate(X, y)
+
+        assert cv_results["cv_folds"] == 20
+        assert any("min_class_count=1" in record.message for record in caplog.records)
+
+    def test_regression_small_dataset(self, caplog):
+        """验证回归任务小数据集降级"""
+        import logging
+        caplog.set_level(logging.WARNING)
+
+        X = np.random.randn(3, 3)
+        y = np.random.randn(3)
+
+        trainer = ModelTrainer(task="regression", cv_folds=5)
+        cv_results = trainer.cross_validate(X, y)
+
+        assert "mean_score" in cv_results
+        assert any("Small dataset" in record.message for record in caplog.records)
+
+    def test_normal_dataset_uses_configured_folds(self):
+        """验证正常数据集使用配置的 fold 数"""
+        X, y = make_classification(
+            n_samples=200, n_features=10, n_classes=2, random_state=42,
+        )
+
+        trainer = ModelTrainer(task="classification", cv_folds=5)
+        cv_results = trainer.cross_validate(X, y)
+
+        assert cv_results["cv_folds"] == 5

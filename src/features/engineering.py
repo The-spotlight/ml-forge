@@ -106,16 +106,27 @@ class FeatureEngineer:
             mutual_info_classif if self.task == "classification" else mutual_info_regression,
         )
 
-        k = min(self.top_k, X.shape[1])
-        self._selector = SelectKBest(score_func=score_func, k=k)
+        n_features = X.shape[1]
+        requested_k = self.top_k
+        actual_k = min(self.top_k, n_features)
+
+        if actual_k < requested_k:
+            logger.warning(
+                f"Requested top_k={requested_k} features, but only {n_features} available. "
+                f"Using k={actual_k} instead."
+            )
+
+        self._selector = SelectKBest(score_func=score_func, k=actual_k)
         X_selected = self._selector.fit_transform(X, y)
         indices = self._selector.get_support(indices=True)
 
+        self._actual_k = actual_k
+
         if feature_names:
             selected_names = [feature_names[i] for i in indices]
-            logger.info(f"Selected {k} features: {selected_names[:10]}...")
+            logger.info(f"Selected {actual_k} features out of {n_features}: {selected_names[:10]}...")
         else:
-            logger.info(f"Selected {k} features out of {X.shape[1]}")
+            logger.info(f"Selected {actual_k} features out of {n_features}")
 
         return X_selected, indices.tolist()
 
