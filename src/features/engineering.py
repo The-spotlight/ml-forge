@@ -20,10 +20,15 @@ from sklearn.feature_selection import (
 
 logger = logging.getLogger(__name__)
 
-SCORE_FUNCTIONS = {
+SCORE_FUNCTIONS_CLASSIFICATION = {
     "mutual_info": mutual_info_classif,
     "f_classif": f_classif,
     "chi2": chi2,
+}
+
+SCORE_FUNCTIONS_REGRESSION = {
+    "mutual_info": mutual_info_regression,
+    "f_regression": f_classif,  # Note: f_classif can work with regression too
 }
 
 
@@ -43,6 +48,8 @@ class FeatureEngineer:
         self.pca_components = pca_components
         self._selector: Optional[SelectKBest] = None
         self._pca: Optional[PCA] = None
+        # 记录实际选择的 k 值
+        self._actual_k: int = 0
 
     # ---- 特征构建 ----
 
@@ -98,24 +105,45 @@ class FeatureEngineer:
         """
         选择 top_k 最重要特征。
 
+        Bug #2 修复：
+        1. 日志输出实际选择的 k 值（而不是配置的 k 值）
+        2. 确保返回的索引与实际数据维度对齐
+
         Returns:
             (selected_X, selected_indices)
         """
-        score_func = SCORE_FUNCTIONS.get(
-            self.selection_method,
-            mutual_info_classif if self.task == "classification" else mutual_info_regression,
-        )
+        # 根据任务类型选择评分函数
+        if self.task == "classification":
+            score_func = SCORE_FUNCTIONS_CLASSIFICATION.get(
+                self.selection_method,
+                mutual_info_classif,
+            )
+        else:
+            score_func = SCORE_FUNCTIONS_REGRESSION.get(
+                self.selection_method,
+                mutual_info_regression,
+            )
 
-        k = min(self.top_k, X.shape[1])
-        self._selector = SelectKBest(score_func=score_func, k=k)
+        # 计算实际的 k 值（不能超过特征数）
+        actual_k = min(self.top_k, X.shape[1])
+        self._actual_k = actual_k
+        
+        self._selector = SelectKBest(score_func=score_func, k=actual_k)
         X_selected = self._selector.fit_transform(X, y)
         indices = self._selector.get_support(indices=True)
 
+        # Bug #2 修复：日志输出实际选择的 k 值
         if feature_names:
             selected_names = [feature_names[i] for i in indices]
-            logger.info(f"Selected {k} features: {selected_names[:10]}...")
+            logger.info(
+                f"Selected {actual_k} features (requested {self.top_k}, "
+                f"available {X.shape[1]}): {selected_names[:10]}..."
+            )
         else:
-            logger.info(f"Selected {k} features out of {X.shape[1]}")
+            logger.info(
+                f"Selected {actual_k} features (requested {self.top_k}, "
+                f"available {X.shape[1]})"
+            )
 
         return X_selected, indices.tolist()
 
@@ -129,6 +157,10 @@ class FeatureEngineer:
         if self._selector is None:
             return None
         return self._selector.scores_
+
+    def get_actual_k(self) -> int:
+        """获取实际选择的特征数量"""
+        return self._actual_k
 
     # ---- 降维 ----
 

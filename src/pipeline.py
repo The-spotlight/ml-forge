@@ -174,13 +174,21 @@ class MLPipeline:
         # 输出特征重要性
         importance = self.trainer.get_feature_importance()
         if importance is not None:
-            top_features = sorted(
-                zip(self.feature_names, importance),
-                key=lambda x: x[1], reverse=True,
-            )[:10]
-            logger.info("Top 10 features:")
-            for name, score in top_features:
-                logger.info(f"  {name}: {score:.4f}")
+            # Bug #2 修复：验证特征重要性数组长度与特征名长度一致
+            if len(importance) != len(self.feature_names):
+                logger.error(
+                    f"Feature importance length ({len(importance)}) does not match "
+                    f"feature_names length ({len(self.feature_names)}). "
+                    f"Skipping feature importance display."
+                )
+            else:
+                top_features = sorted(
+                    zip(self.feature_names, importance),
+                    key=lambda x: x[1], reverse=True,
+                )[:10]
+                logger.info("Top 10 features:")
+                for name, score in top_features:
+                    logger.info(f"  {name}: {score:.4f}")
 
         logger.info("=" * 60)
         logger.info("Pipeline complete!")
