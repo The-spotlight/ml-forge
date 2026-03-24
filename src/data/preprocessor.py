@@ -53,12 +53,26 @@ class DataPreprocessor:
         numeric_cols = X.select_dtypes(include=["number"]).columns.tolist()
         cat_cols = X.select_dtypes(include=["object", "category"]).columns.tolist()
 
-        # 限制类别数
-        if cat_cols:
-            cat_cols = [
-                c for c in cat_cols
-                if X[c].nunique() <= self.max_categories
-            ]
+        dropped_cat_cols = []
+        if cat_cols and self.max_categories is not None:
+            filtered_cat_cols = []
+            for c in cat_cols:
+                n_unique = X[c].nunique()
+                if n_unique <= self.max_categories:
+                    filtered_cat_cols.append(c)
+                else:
+                    dropped_cat_cols.append((c, n_unique))
+            cat_cols = filtered_cat_cols
+
+        if dropped_cat_cols:
+            logger.warning(
+                f"Dropped {len(dropped_cat_cols)} high-cardinality categorical columns "
+                f"(max_categories={self.max_categories}): "
+                f"{', '.join(f'{c}({n})' for c, n in dropped_cat_cols)}"
+            )
+            logger.warning(
+                "To retain these columns, set max_categories=None or increase the threshold"
+            )
 
         transformers = []
 

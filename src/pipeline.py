@@ -174,13 +174,23 @@ class MLPipeline:
         # 输出特征重要性
         importance = self.trainer.get_feature_importance()
         if importance is not None:
-            top_features = sorted(
-                zip(self.feature_names, importance),
-                key=lambda x: x[1], reverse=True,
-            )[:10]
-            logger.info("Top 10 features:")
-            for name, score in top_features:
-                logger.info(f"  {name}: {score:.4f}")
+            n_features = len(self.feature_names)
+            n_importance = len(importance)
+
+            if n_features != n_importance:
+                logger.warning(
+                    f"Feature names count ({n_features}) does not match "
+                    f"importance array length ({n_importance}). "
+                    f"Skipping feature importance display."
+                )
+            else:
+                top_features = sorted(
+                    zip(self.feature_names, importance),
+                    key=lambda x: x[1], reverse=True,
+                )[:10]
+                logger.info("Top 10 features:")
+                for name, score in top_features:
+                    logger.info(f"  {name}: {score:.4f}")
 
         logger.info("=" * 60)
         logger.info("Pipeline complete!")
