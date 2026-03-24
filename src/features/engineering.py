@@ -113,9 +113,9 @@ class FeatureEngineer:
 
         if feature_names:
             selected_names = [feature_names[i] for i in indices]
-            logger.info(f"Selected {k} features: {selected_names[:10]}...")
+            logger.info(f"Selected {k} features (requested {self.top_k}): {selected_names[:10]}...")
         else:
-            logger.info(f"Selected {k} features out of {X.shape[1]}")
+            logger.info(f"Selected {k} features out of {X.shape[1]} (requested {self.top_k})")
 
         return X_selected, indices.tolist()
 
