@@ -55,10 +55,15 @@ class DataPreprocessor:
 
         # 限制类别数
         if cat_cols:
+            original_cat_cols = cat_cols.copy()
             cat_cols = [
                 c for c in cat_cols
                 if X[c].nunique() <= self.max_categories
             ]
+            # 记录被过滤的高基数列
+            filtered_cols = [c for c in original_cat_cols if c not in cat_cols]
+            if filtered_cols:
+                logger.warning(f"Filtered out high cardinality categorical columns: {filtered_cols} (unique values > {self.max_categories})")
 
         transformers = []
 

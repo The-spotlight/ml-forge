@@ -106,3 +106,93 @@ class TestEvaluator:
         assert "mse" in results
         assert "r2" in results
         assert results["r2"] > 0.9
+
+
+class TestBugFixes:
+    def test_high_cardinality_column_warning(self, caplog):
+        """Test Bug #1: High cardinality columns should trigger warning"""
+        import logging
+        caplog.set_level(logging.WARNING)
+        
+        df = pd.DataFrame({
+            "num1": [i for i in range(60)],
+            "num2": [i * 10 for i in range(60)],
+            "high_card_cat": [f"cat_{i}" for i in range(60)],
+            "low_card_cat": ["a", "b", "c", "a", "b"] * 12,
+            "target": [0, 1] * 30
+        })
+        X = df.drop(columns=["target"])
+        
+        pp = DataPreprocessor(max_categories=50)
+        pp.build(X)
+        
+        assert "Filtered out high cardinality categorical columns" in caplog.text
+        assert "high_card_cat" in caplog.text
+
+    def test_feature_selection_logs_actual_k(self, caplog):
+        """Test Bug #2: Feature selection should log actual k used"""
+        import logging
+        caplog.set_level(logging.INFO)
+        
+        X, y = make_classification(
+            n_samples=100, n_features=10, n_informative=5,
+            n_classes=2, random_state=42,
+        )
+        fe = FeatureEngineer(top_k=50)
+        fe.select_features(X, y)
+        
+        assert "Selected 10 features" in caplog.text
+        assert "(requested 50)" in caplog.text
+
+    def test_cv_fallback_small_dataset_classification(self):
+        """Test Bug #3: CV should handle small classification datasets"""
+        X, y = make_classification(
+            n_samples=30, n_features=5, n_informative=3,
+            n_classes=3, weights=[0.67, 0.27, 0.06],
+            random_state=42,
+        )
+        trainer = ModelTrainer(task="classification", cv_folds=5)
+        cv = trainer.cross_validate(X, y)
+        assert "mean_score" in cv
+        assert "std_score" in cv
+
+    def test_cv_fallback_leave_one_out(self):
+        """Test Bug #3: CV should fallback to LeaveOneOut for extremely small datasets"""
+        X, y = make_classification(
+            n_samples=10, n_features=5, n_informative=3,
+            n_classes=2, weights=[0.9, 0.1],
+            random_state=42,
+        )
+        trainer = ModelTrainer(task="classification", cv_folds=5)
+        cv = trainer.cross_validate(X, y)
+        assert "mean_score" in cv
+        assert len(cv["scores"]) == len(y)
+
+    def test_evaluator_log_loss(self):
+        """Test log_loss is available in evaluator"""
+        y_true = np.array([0, 1, 1, 0, 1])
+        y_pred = np.array([0, 1, 0, 0, 1])
+        y_proba = np.array([[0.9, 0.1], [0.2, 0.8], [0.7, 0.3], [0.8, 0.2], [0.3, 0.7]])
+        ev = ModelEvaluator(task="classification")
+        results = ev.evaluate(y_true, y_pred, y_proba, metrics=["log_loss"])
+        assert "log_loss" in results
+
+    def test_evaluator_confusion_matrix(self):
+        """Test confusion_matrix method is available"""
+        y_true = np.array([0, 1, 1, 0, 1])
+        y_pred = np.array([0, 1, 0, 0, 1])
+        ev = ModelEvaluator(task="classification")
+        ev.evaluate(y_true, y_pred)
+        cm = ev.get_confusion_matrix()
+        assert cm is not None
+        assert cm.shape == (2, 2)
+
+    def test_evaluator_classification_report(self):
+        """Test classification_report method is available"""
+        y_true = np.array([0, 1, 1, 0, 1])
+        y_pred = np.array([0, 1, 0, 0, 1])
+        ev = ModelEvaluator(task="classification")
+        ev.evaluate(y_true, y_pred)
+        report = ev.get_classification_report()
+        assert report is not None
+        assert "precision" in report
