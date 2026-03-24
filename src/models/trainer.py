@@ -7,7 +7,7 @@ import logging
 from typing import Any, Dict, Optional
 
 import numpy as np
-from sklearn.model_selection import StratifiedKFold, KFold, cross_val_score
+from sklearn.model_selection import StratifiedKFold, KFold, LeaveOneOut, cross_val_score
 from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
 from sklearn.linear_model import LogisticRegression, LinearRegression
 from sklearn.svm import SVC, SVR
@@ -91,7 +91,11 @@ class ModelTrainer:
             unique, counts = np.unique(y, return_counts=True)
             min_class_count = min(counts)
             
-            if min_class_count < self.cv_folds:
+            if min_class_count < 2:
+                logger.warning(f"Extremely small dataset: minimum class count ({min_class_count}) < 2")
+                logger.warning("Falling back to LeaveOneOut cross-validation")
+                cv = LeaveOneOut()
+            elif min_class_count < self.cv_folds:
                 logger.warning(f"Small dataset: minimum class count ({min_class_count}) < cv_folds ({self.cv_folds})")
                 logger.warning(f"Adjusting cv_folds to {min_class_count}")
                 cv = StratifiedKFold(n_splits=min_class_count, random_state=self.seed, shuffle=True)
@@ -99,7 +103,11 @@ class ModelTrainer:
                 cv = StratifiedKFold(n_splits=self.cv_folds, random_state=self.seed, shuffle=True)
         else:
             # 回归任务
-            if len(y) < self.cv_folds:
+            if len(y) < 2:
+                logger.warning(f"Extremely small dataset: sample count ({len(y)}) < 2")
+                logger.warning("Falling back to LeaveOneOut cross-validation")
+                cv = LeaveOneOut()
+            elif len(y) < self.cv_folds:
                 logger.warning(f"Small dataset: sample count ({len(y)}) < cv_folds ({self.cv_folds})")
                 logger.warning(f"Adjusting cv_folds to {len(y)}")
                 cv = KFold(n_splits=len(y), random_state=self.seed, shuffle=True)

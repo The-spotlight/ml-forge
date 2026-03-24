@@ -12,7 +12,7 @@ import pandas as pd
 from sklearn.metrics import (
     accuracy_score, precision_score, recall_score, f1_score,
     roc_auc_score, confusion_matrix, classification_report,
-    mean_squared_error, mean_absolute_error, r2_score
+    log_loss, mean_squared_error, mean_absolute_error, r2_score
 )
 
 logger = logging.getLogger(__name__)
@@ -62,6 +62,11 @@ class ModelEvaluator:
             elif metric == "roc_auc" and self.y_proba is not None:
                 try:
                     self.metrics["roc_auc"] = roc_auc_score(self.y_true, self.y_proba[:, 1])
+                except:
+                    pass
+            elif metric == "log_loss" and self.y_proba is not None:
+                try:
+                    self.metrics["log_loss"] = log_loss(self.y_true, self.y_proba)
                 except:
                     pass
 
