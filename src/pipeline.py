@@ -122,10 +122,24 @@ class MLPipeline:
 
         # 2. 训练/测试分割
         test_size = self.config.get("data", {}).get("test_size", 0.2)
-        X_train_raw, X_test_raw, y_train, y_test = train_test_split(
-            X, y, test_size=test_size, random_state=self.seed,
-            stratify=y if self.evaluator.task == "classification" else None,
-        )
+        stratify = y if self.evaluator.task == "classification" else None
+        try:
+            X_train_raw, X_test_raw, y_train, y_test = train_test_split(
+                X, y, test_size=test_size, random_state=self.seed,
+                stratify=stratify,
+            )
+        except ValueError as e:
+            if "least populated class" in str(e).lower() and stratify is not None:
+                logger.warning(
+                    f"Stratified split failed due to insufficient class samples: {e}. "
+                    "Falling back to non-stratified split."
+                )
+                X_train_raw, X_test_raw, y_train, y_test = train_test_split(
+                    X, y, test_size=test_size, random_state=self.seed,
+                    stratify=None,
+                )
+            else:
+                raise
 
         # 3. 预处理
         logger.info("Step 1/4: Preprocessing...")
@@ -160,10 +174,9 @@ class MLPipeline:
         if hasattr(self.trainer.model, "predict_proba"):
             y_proba = self.trainer.model.predict_proba(X_test)
 
-        eval_metrics = self.config.get("evaluation", {}).get("metrics", {}).get(
-            self.config.get("evaluation", {}).get("task", "classification"),
-            None,
-        )
+        eval_cfg = self.config.get("evaluation", {})
+        task = eval_cfg.get("task", "classification")
+        eval_metrics = eval_cfg.get("metrics", {}).get(task, None)
         eval_results = self.evaluator.evaluate(y_test, y_pred, y_proba, eval_metrics)
 
         # 8. 保存
