@@ -179,6 +179,13 @@ class MLPipeline:
         eval_metrics = eval_cfg.get("metrics", {}).get(task, None)
         eval_results = self.evaluator.evaluate(y_test, y_pred, y_proba, eval_metrics)
 
+        outputs_cfg = eval_cfg.get("outputs", {}).get(task, [])
+        if "confusion_matrix" in outputs_cfg and task == "classification":
+            cm = self.evaluator.get_confusion_matrix()
+            if cm is not None:
+                eval_results["confusion_matrix"] = cm.tolist()
+                logger.info(f"Confusion matrix:\n{cm}")
+
         # 8. 保存
         model_path = Path("models") / f"{experiment_name}_best_model.joblib"
         self.trainer.save(model_path)
@@ -217,6 +224,10 @@ class MLPipeline:
         model_path: Optional[str] = None,
     ) -> np.ndarray:
         """推理预测"""
+        if self.preprocessor is None:
+            raise RuntimeError(
+                "Pipeline 未初始化。请先调用 setup() 或 run() 方法初始化组件后再进行推理。"
+            )
         path = model_path or self.config.get("inference", {}).get("model_path", "models/best_model.joblib")
         predictor = Predictor(path)
         X_processed = self.preprocessor.transform(X_new)

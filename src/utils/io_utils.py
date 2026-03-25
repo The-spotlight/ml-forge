@@ -13,8 +13,14 @@ import yaml
 
 def load_config(config_path: str | Path) -> dict[str, Any]:
     """加载 YAML 配置"""
-    with open(config_path) as f:
-        return yaml.safe_load(f)
+    path = Path(config_path)
+    if not path.exists():
+        raise FileNotFoundError(f"配置文件不存在: {path}")
+    try:
+        with open(path) as f:
+            return yaml.safe_load(f)
+    except yaml.YAMLError as e:
+        raise ValueError(f"YAML 格式错误 ({path}): {e}") from e
 
 
 def setup_logging(
