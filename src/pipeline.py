@@ -178,6 +178,11 @@ class MLPipeline:
         task = eval_cfg.get("task", "classification")
         eval_metrics = eval_cfg.get("metrics", {}).get(task, None)
         eval_results = self.evaluator.evaluate(y_test, y_pred, y_proba, eval_metrics)
+        
+        eval_outputs = eval_cfg.get("outputs", {}).get(task, [])
+        if task == "classification" and "confusion_matrix" in eval_outputs:
+            cm = self.evaluator.compute_confusion_matrix(y_test, y_pred)
+            eval_results["confusion_matrix"] = cm.tolist()
 
         # 8. 保存
         model_path = Path("models") / f"{experiment_name}_best_model.joblib"
@@ -217,6 +222,9 @@ class MLPipeline:
         model_path: Optional[str] = None,
     ) -> np.ndarray:
         """推理预测"""
+        if self.preprocessor is None or self.feature_engineer is None:
+            logger.info("Components not initialized. Calling setup() automatically...")
+            self.setup()
         path = model_path or self.config.get("inference", {}).get("model_path", "models/best_model.joblib")
         predictor = Predictor(path)
         X_processed = self.preprocessor.transform(X_new)
