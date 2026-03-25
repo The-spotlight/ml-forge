@@ -90,6 +90,12 @@ class MLPipeline:
         logger.info("Pipeline components initialized")
         return self
 
+    def _ensure_setup(self) -> None:
+        """确保组件已初始化，如果未初始化则自动调用 setup()"""
+        if self.preprocessor is None or self.trainer is None or self.evaluator is None:
+            logger.warning("Pipeline components not initialized. Calling setup() automatically.")
+            self.setup()
+
     def run(
         self,
         df: pd.DataFrame,
@@ -107,6 +113,8 @@ class MLPipeline:
         Returns:
             {"cv_results": {...}, "eval_results": {...}, "model_path": str}
         """
+        self._ensure_setup()
+
         logger.info("=" * 60)
         logger.info(f"Starting Pipeline: {experiment_name}")
         logger.info("=" * 60)

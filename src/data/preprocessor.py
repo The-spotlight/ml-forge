@@ -53,12 +53,32 @@ class DataPreprocessor:
         numeric_cols = X.select_dtypes(include=["number"]).columns.tolist()
         cat_cols = X.select_dtypes(include=["object", "category"]).columns.tolist()
 
+        # 检测将被丢弃的列（非数值、非类别）
+        processed_cols = set(numeric_cols) | set(cat_cols)
+        remainder_cols = [c for c in X.columns if c not in processed_cols]
+
+        if remainder_cols:
+            logger.warning(
+                f"The following columns will be dropped (not numeric or categorical): "
+                f"{remainder_cols}"
+            )
+
         # 限制类别数
+        dropped_cat_cols = []
         if cat_cols:
-            cat_cols = [
-                c for c in cat_cols
-                if X[c].nunique() <= self.max_categories
-            ]
+            valid_cat_cols = []
+            for c in cat_cols:
+                if X[c].nunique() <= self.max_categories:
+                    valid_cat_cols.append(c)
+                else:
+                    dropped_cat_cols.append(c)
+            cat_cols = valid_cat_cols
+
+            if dropped_cat_cols:
+                logger.warning(
+                    f"The following categorical columns have too many categories (> {self.max_categories}) "
+                    f"and will be dropped: {dropped_cat_cols}"
+                )
 
         transformers = []
 
