@@ -107,6 +107,10 @@ class MLPipeline:
         Returns:
             {"cv_results": {...}, "eval_results": {...}, "model_path": str}
         """
+        if self.preprocessor is None or self.trainer is None or self.evaluator is None:
+            logger.info("Components not initialized. Calling setup() automatically...")
+            self.setup()
+
         logger.info("=" * 60)
         logger.info(f"Starting Pipeline: {experiment_name}")
         logger.info("=" * 60)
