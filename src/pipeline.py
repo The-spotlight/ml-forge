@@ -107,6 +107,10 @@ class MLPipeline:
         Returns:
             {"cv_results": {...}, "eval_results": {...}, "model_path": str}
         """
+        if self.preprocessor is None or self.trainer is None or self.evaluator is None:
+            logger.info("Components not initialized. Calling setup() automatically...")
+            self.setup()
+
         logger.info("=" * 60)
         logger.info(f"Starting Pipeline: {experiment_name}")
         logger.info("=" * 60)
@@ -118,10 +122,30 @@ class MLPipeline:
 
         # 2. 训练/测试分割
         test_size = self.config.get("data", {}).get("test_size", 0.2)
-        X_train_raw, X_test_raw, y_train, y_test = train_test_split(
-            X, y, test_size=test_size, random_state=self.seed,
-            stratify=y if self.evaluator.task == "classification" else None,
-        )
+        stratify = y if self.evaluator.task == "classification" else None
+        try:
+            X_train_raw, X_test_raw, y_train, y_test = train_test_split(
+                X, y, test_size=test_size, random_state=self.seed,
+                stratify=stratify,
+            )
+        except ValueError as e:
+            if "least populated class" in str(e).lower() and stratify is not None:
+                logger.warning(
+                    f"Stratified split failed due to insufficient class samples: {e}. "
+                    "Falling back to non-stratified split."
+                )
+                X_train_raw, X_test_raw, y_train, y_test = train_test_split(
+                    X, y, test_size=test_size, random_state=self.seed,
+                    stratify=None,
+                )
+            else:
+                raise
+
+        # 2.5 目标变量编码（分类任务且 y 为字符串类型时）
+        if self.evaluator.task == "classification" and y_train.dtype == "object":
+            logger.info("  Encoding string target labels...")
+            y_train = self.preprocessor.encode_target(y_train)
+            y_test = self.preprocessor.encode_target(pd.Series(y_test))
 
         # 3. 预处理
         logger.info("Step 1/4: Preprocessing...")
@@ -156,11 +180,11 @@ class MLPipeline:
         if hasattr(self.trainer.model, "predict_proba"):
             y_proba = self.trainer.model.predict_proba(X_test)
 
-        eval_metrics = self.config.get("evaluation", {}).get("metrics", {}).get(
-            self.config.get("evaluation", {}).get("task", "classification"),
-            None,
-        )
-        eval_results = self.evaluator.evaluate(y_test, y_pred, y_proba, eval_metrics)
+        eval_cfg = self.config.get("evaluation", {})
+        task = eval_cfg.get("task", "classification")
+        eval_metrics = eval_cfg.get("metrics", {}).get(task, None)
+        eval_outputs = eval_cfg.get("outputs", {}).get(task, None)
+        eval_results = self.evaluator.evaluate(y_test, y_pred, y_proba, eval_metrics, eval_outputs)
 
         # 8. 保存
         model_path = Path("models") / f"{experiment_name}_best_model.joblib"
@@ -200,6 +224,10 @@ class MLPipeline:
         model_path: Optional[str] = None,
     ) -> np.ndarray:
         """推理预测"""
+        if self.preprocessor is None:
+            logger.info("Components not initialized. Calling setup() automatically...")
+            self.setup()
+
         path = model_path or self.config.get("inference", {}).get("model_path", "models/best_model.joblib")
         predictor = Predictor(path)
         X_processed = self.preprocessor.transform(X_new)
@@ -221,10 +249,6 @@ def main():
 
     setup_logging()
 
-    loader = DataLoader(Path(args.data).parent)
-    df, _ = loader.load(Path(args.data).name, args.target)
-    # reload with target
-    import pandas as pd
     fmt = Path(args.data).suffix.lower()
     reader = {".csv": pd.read_csv, ".parquet": pd.read_parquet}.get(fmt, pd.read_csv)
     df = reader(args.data)
