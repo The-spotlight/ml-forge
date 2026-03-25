@@ -146,11 +146,11 @@ class MLPipeline:
         cv_results = self.trainer.cross_validate(X_train, y_train)
 
         # 6. 训练最终模型
-        logger.info("Step 3/4: Training final model...")
+        logger.info("Step 4/4: Training final model...")
         self.trainer.train(X_train, y_train)
 
         # 7. 评估
-        logger.info("Step 4/4: Evaluation on test set...")
+        logger.info("Step 5/4: Evaluation on test set...")
         y_pred = self.trainer.model.predict(X_test)
         y_proba = None
         if hasattr(self.trainer.model, "predict_proba"):
@@ -221,9 +221,6 @@ def main():
 
     setup_logging()
 
-    loader = DataLoader(Path(args.data).parent)
-    df, _ = loader.load(Path(args.data).name, args.target)
-    # reload with target
     import pandas as pd
     fmt = Path(args.data).suffix.lower()
     reader = {".csv": pd.read_csv, ".parquet": pd.read_parquet}.get(fmt, pd.read_csv)
