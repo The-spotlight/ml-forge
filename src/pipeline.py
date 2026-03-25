@@ -107,6 +107,10 @@ class MLPipeline:
         Returns:
             {"cv_results": {...}, "eval_results": {...}, "model_path": str}
         """
+        if self.evaluator is None or self.preprocessor is None or self.trainer is None:
+            logger.warning("Pipeline components not initialized. Calling setup() automatically.")
+            self.setup()
+            
         logger.info("=" * 60)
         logger.info(f"Starting Pipeline: {experiment_name}")
         logger.info("=" * 60)
@@ -200,6 +204,10 @@ class MLPipeline:
         model_path: Optional[str] = None,
     ) -> np.ndarray:
         """推理预测"""
+        if self.evaluator is None or self.preprocessor is None or self.trainer is None:
+            logger.warning("Pipeline components not initialized. Calling setup() automatically.")
+            self.setup()
+            
         path = model_path or self.config.get("inference", {}).get("model_path", "models/best_model.joblib")
         predictor = Predictor(path)
         X_processed = self.preprocessor.transform(X_new)
