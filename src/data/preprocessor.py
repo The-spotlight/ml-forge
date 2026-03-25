@@ -53,12 +53,20 @@ class DataPreprocessor:
         numeric_cols = X.select_dtypes(include=["number"]).columns.tolist()
         cat_cols = X.select_dtypes(include=["object", "category"]).columns.tolist()
 
-        # 限制类别数
         if cat_cols:
             cat_cols = [
                 c for c in cat_cols
                 if X[c].nunique() <= self.max_categories
             ]
+
+        processed_cols = set(numeric_cols) | set(cat_cols)
+        remainder_cols = [c for c in X.columns if c not in processed_cols]
+
+        if remainder_cols:
+            logger.warning(
+                f"Warning: {len(remainder_cols)} columns will be dropped (non-numeric, non-categorical): "
+                f"{remainder_cols[:10]}{'...' if len(remainder_cols) > 10 else ''}"
+            )
 
         transformers = []
 

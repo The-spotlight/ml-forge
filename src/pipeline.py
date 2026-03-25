@@ -107,6 +107,10 @@ class MLPipeline:
         Returns:
             {"cv_results": {...}, "eval_results": {...}, "model_path": str}
         """
+        if self.preprocessor is None or self.trainer is None or self.evaluator is None:
+            logger.info("Components not initialized. Calling setup() automatically...")
+            self.setup()
+
         logger.info("=" * 60)
         logger.info(f"Starting Pipeline: {experiment_name}")
         logger.info("=" * 60)
@@ -118,10 +122,16 @@ class MLPipeline:
 
         # 2. 训练/测试分割
         test_size = self.config.get("data", {}).get("test_size", 0.2)
-        X_train_raw, X_test_raw, y_train, y_test = train_test_split(
-            X, y, test_size=test_size, random_state=self.seed,
-            stratify=y if self.evaluator.task == "classification" else None,
-        )
+        stratify_param = y if self.evaluator.task == "classification" else None
+        try:
+            X_train_raw, X_test_raw, y_train, y_test = train_test_split(
+                X, y, test_size=test_size, random_state=self.seed, stratify=stratify_param
+            )
+        except ValueError as e:
+            logger.warning(f"Stratified split failed: {e}. Falling back to non-stratified split.")
+            X_train_raw, X_test_raw, y_train, y_test = train_test_split(
+                X, y, test_size=test_size, random_state=self.seed, stratify=None
+            )
 
         # 3. 预处理
         logger.info("Step 1/4: Preprocessing...")
@@ -156,11 +166,15 @@ class MLPipeline:
         if hasattr(self.trainer.model, "predict_proba"):
             y_proba = self.trainer.model.predict_proba(X_test)
 
-        eval_metrics = self.config.get("evaluation", {}).get("metrics", {}).get(
-            self.config.get("evaluation", {}).get("task", "classification"),
-            None,
-        )
-        eval_results = self.evaluator.evaluate(y_test, y_pred, y_proba, eval_metrics)
+        eval_cfg = self.config.get("evaluation", {})
+        eval_task = eval_cfg.get("task", "classification")
+        eval_metrics = eval_cfg.get("metrics", {}).get(eval_task, None)
+        # Filter out non-metric items like "confusion_matrix"
+        if eval_metrics:
+            valid_metrics = [m for m in eval_metrics if m != "confusion_matrix"]
+        else:
+            valid_metrics = None
+        eval_results = self.evaluator.evaluate(y_test, y_pred, y_proba, valid_metrics)
 
         # 8. 保存
         model_path = Path("models") / f"{experiment_name}_best_model.joblib"

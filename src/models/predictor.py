@@ -64,7 +64,7 @@ class Predictor:
         result = {
             "predictions": predictions.tolist(),
             "probabilities": proba.tolist() if proba is not None else None,
-            "confidence": [],
+            "confidence": [None] * len(predictions),
         }
 
         if proba is not None:
