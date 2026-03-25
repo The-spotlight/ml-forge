@@ -82,6 +82,13 @@ class DataPreprocessor:
             ])
             transformers.append(("categorical", cat_pipe, cat_cols))
 
+        processed_cols = set(numeric_cols + cat_cols)
+        remainder_cols = [col for col in X.columns if col not in processed_cols]
+        if remainder_cols:
+            logger.warning(
+                f"Found {len(remainder_cols)} columns that will be dropped: {remainder_cols}"
+            )
+
         self._preprocessor = ColumnTransformer(
             transformers=transformers,
             remainder="drop",
