@@ -28,7 +28,7 @@ features:
     top_k: 20
 
 model:
-  type: "random_forest"   # random_forest | xgboost | lightgbm | logistic
+  type: "random_forest"   # random_forest | xgboost | lightgbm | logistic | logistic_regression
   params:
     random_forest:
       n_estimators: 100
@@ -39,6 +39,10 @@ model:
       max_depth: 6
       learning_rate: 0.1
     logistic:
+      C: 1.0
+      max_iter: 1000
+      solver: "lbfgs"
+    logistic_regression:
       C: 1.0
       max_iter: 1000
       solver: "lbfgs"
