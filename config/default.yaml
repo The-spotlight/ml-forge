@@ -9,7 +9,7 @@ data:
   raw_path: "data/raw/"
   processed_path: "data/processed/"
   test_size: 0.2
-  val_size: 0.1
+  # val_size: 0.1  # 暂未实现：验证集切分功能待开发
   target_column: "target"
 
 features:
@@ -28,7 +28,7 @@ features:
     top_k: 20
 
 model:
-  type: "random_forest"   # random_forest | xgboost | lightgbm | logistic
+  type: "random_forest"   # random_forest | xgboost | lightgbm | logistic_regression
   params:
     random_forest:
       n_estimators: 100
@@ -38,7 +38,7 @@ model:
       n_estimators: 200
       max_depth: 6
       learning_rate: 0.1
-    logistic:
+    logistic_regression:
       C: 1.0
       max_iter: 1000
       solver: "lbfgs"
@@ -52,13 +52,15 @@ model:
 training:
   cv_folds: 5
   scoring: "f1_weighted"
-  early_stopping_rounds: 10
+  # early_stopping_rounds: 10  # 暂未实现：早停策略功能待开发
 
 evaluation:
   task: "classification"   # classification | regression
   metrics:
-    classification: ["accuracy", "precision", "recall", "f1", "roc_auc", "confusion_matrix"]
+    classification: ["accuracy", "precision", "recall", "f1", "roc_auc"]
     regression: ["mse", "rmse", "mae", "r2", "mape"]
+  outputs:                  # 额外的输出项（非 sklearn 指标）
+    classification: ["confusion_matrix"]
   report_path: "reports/"
 
 inference:
