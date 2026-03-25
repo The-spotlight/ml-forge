@@ -124,7 +124,7 @@ class MLPipeline:
         )
 
         # 3. 预处理
-        logger.info("Step 1/4: Preprocessing...")
+        logger.info("Step 1/5: Preprocessing...")
         X_train = self.preprocessor.fit_transform(X_train_raw)
         X_test = self.preprocessor.transform(X_test_raw)
         self.feature_names = self.preprocessor.get_feature_names_out()
@@ -133,7 +133,7 @@ class MLPipeline:
         # 4. 特征工程 (可选: 特征选择)
         feat_cfg = self.config.get("features", {}).get("selection", {})
         if feat_cfg.get("method"):
-            logger.info("Step 2/4: Feature selection...")
+            logger.info("Step 2/5: Feature selection...")
             X_train, selected_idx = self.feature_engineer.select_features(
                 X_train, y_train, self.feature_names,
             )
@@ -142,15 +142,15 @@ class MLPipeline:
             logger.info(f"  Selected {X_train.shape[1]} features")
 
         # 5. 交叉验证
-        logger.info("Step 3/4: Cross-validation...")
+        logger.info("Step 3/5: Cross-validation...")
         cv_results = self.trainer.cross_validate(X_train, y_train)
 
         # 6. 训练最终模型
-        logger.info("Step 3/4: Training final model...")
+        logger.info("Step 4/5: Training final model...")
         self.trainer.train(X_train, y_train)
 
         # 7. 评估
-        logger.info("Step 4/4: Evaluation on test set...")
+        logger.info("Step 5/5: Evaluation on test set...")
         y_pred = self.trainer.model.predict(X_test)
         y_proba = None
         if hasattr(self.trainer.model, "predict_proba"):
@@ -221,10 +221,6 @@ def main():
 
     setup_logging()
 
-    loader = DataLoader(Path(args.data).parent)
-    df, _ = loader.load(Path(args.data).name, args.target)
-    # reload with target
-    import pandas as pd
     fmt = Path(args.data).suffix.lower()
     reader = {".csv": pd.read_csv, ".parquet": pd.read_parquet}.get(fmt, pd.read_csv)
     df = reader(args.data)
