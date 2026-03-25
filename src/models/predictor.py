@@ -64,11 +64,8 @@ class Predictor:
         result = {
             "predictions": predictions.tolist(),
             "probabilities": proba.tolist() if proba is not None else None,
-            "confidence": [],
+            "confidence": proba.max(axis=1).tolist() if proba is not None else [None] * len(predictions),
         }
-
-        if proba is not None:
-            result["confidence"] = proba.max(axis=1).tolist()
 
         return result
 
