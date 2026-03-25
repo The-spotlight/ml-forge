@@ -120,6 +120,13 @@ class MLPipeline:
         y = df[target_col]
         logger.info(f"Data: {X.shape[0]} samples, {X.shape[1]} features")
 
+        # Encode target for classification tasks if it's string type
+        target_was_encoded = False
+        if self.evaluator.task == "classification" and pd.api.types.is_object_dtype(y):
+            logger.info("Encoding string target labels...")
+            y = self.preprocessor.encode_target(y)
+            target_was_encoded = True
+
         # 2. 训练/测试分割
         test_size = self.config.get("data", {}).get("test_size", 0.2)
         stratify = y if self.evaluator.task == "classification" else None
@@ -174,6 +181,11 @@ class MLPipeline:
         if hasattr(self.trainer.model, "predict_proba"):
             y_proba = self.trainer.model.predict_proba(X_test)
 
+        # Decode targets for evaluation if they were encoded
+        if target_was_encoded:
+            y_pred = self.preprocessor.decode_target(y_pred)
+            y_test = self.preprocessor.decode_target(y_test)
+
         eval_cfg = self.config.get("evaluation", {})
         task = eval_cfg.get("task", "classification")
         eval_metrics = eval_cfg.get("metrics", {}).get(task, None)
@@ -227,7 +239,8 @@ class MLPipeline:
         X_processed = self.preprocessor.transform(X_new)
         if hasattr(self.feature_engineer, "_selector") and self.feature_engineer._selector:
             X_processed = self.feature_engineer.transform_selection(X_processed)
-        return predictor.predict(X_processed)
+        predictions = predictor.predict(X_processed)
+        return self.preprocessor.decode_target(predictions)
 
 
 def main():
@@ -243,10 +256,6 @@ def main():
 
     setup_logging()
 
-    loader = DataLoader(Path(args.data).parent)
-    df, _ = loader.load(Path(args.data).name, args.target)
-    # reload with target
-    import pandas as pd
     fmt = Path(args.data).suffix.lower()
     reader = {".csv": pd.read_csv, ".parquet": pd.read_parquet}.get(fmt, pd.read_csv)
     df = reader(args.data)
