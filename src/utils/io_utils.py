@@ -13,8 +13,14 @@ import yaml
 
 def load_config(config_path: str | Path) -> dict[str, Any]:
     """加载 YAML 配置"""
-    with open(config_path) as f:
-        return yaml.safe_load(f)
+    path = Path(config_path)
+    if not path.exists():
+        raise FileNotFoundError(f"配置文件不存在: {path}")
+    try:
+        with open(path) as f:
+            return yaml.safe_load(f)
+    except yaml.YAMLError as e:
+        raise ValueError(f"YAML 格式错误 ({path}): {e}") from e
 
 
 def setup_logging(
@@ -35,13 +41,21 @@ def setup_logging(
 
 def set_seed(seed: int = 42) -> None:
     """设置全局随机种子"""
+    import os
     import random
-    import numpy as np
+
+    os.environ["PYTHONHASHSEED"] = str(seed)
+
     random.seed(seed)
+
+    import numpy as np
     np.random.seed(seed)
+
     try:
         import torch
         torch.manual_seed(seed)
         torch.cuda.manual_seed_all(seed)
+        torch.backends.cudnn.deterministic = True
+        torch.backends.cudnn.benchmark = False
     except ImportError:
         pass
