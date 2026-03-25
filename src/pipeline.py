@@ -141,6 +141,12 @@ class MLPipeline:
             else:
                 raise
 
+        # 2.5 目标变量编码（分类任务且 y 为字符串类型时）
+        if self.evaluator.task == "classification" and y_train.dtype == "object":
+            logger.info("  Encoding string target labels...")
+            y_train = self.preprocessor.encode_target(y_train)
+            y_test = self.preprocessor.encode_target(pd.Series(y_test))
+
         # 3. 预处理
         logger.info("Step 1/4: Preprocessing...")
         X_train = self.preprocessor.fit_transform(X_train_raw)
@@ -243,10 +249,6 @@ def main():
 
     setup_logging()
 
-    loader = DataLoader(Path(args.data).parent)
-    df, _ = loader.load(Path(args.data).name, args.target)
-    # reload with target
-    import pandas as pd
     fmt = Path(args.data).suffix.lower()
     reader = {".csv": pd.read_csv, ".parquet": pd.read_parquet}.get(fmt, pd.read_csv)
     df = reader(args.data)
