@@ -9,7 +9,7 @@ data:
   raw_path: "data/raw/"
   processed_path: "data/processed/"
   test_size: 0.2
-  val_size: 0.1
+  # val_size: 0.1  # 暂未实现：验证集切分功能待开发
   target_column: "target"
 
 features:
@@ -52,7 +52,7 @@ model:
 training:
   cv_folds: 5
   scoring: "f1_weighted"
-  early_stopping_rounds: 10
+  # early_stopping_rounds: 10  # 暂未实现：早停策略功能待开发
 
 evaluation:
   task: "classification"   # classification | regression

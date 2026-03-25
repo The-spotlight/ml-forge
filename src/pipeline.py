@@ -141,6 +141,16 @@ class MLPipeline:
             else:
                 raise
 
+        # 2.5. 目标变量编码（分类任务中字符串标签需要编码）
+        self._target_encoded = False
+        if self.evaluator.task == "classification":
+            if y_train.dtype == object or pd.api.types.is_string_dtype(y_train):
+                logger.info("Encoding string target labels...")
+                y_train = self.preprocessor.encode_target(y_train)
+                y_test = self.preprocessor._label_encoder.transform(y_test)
+                self._target_encoded = True
+                logger.info(f"  Target labels encoded: {self.preprocessor._label_encoder.classes_.tolist()}")
+
         # 3. 预处理
         logger.info("Step 1/4: Preprocessing...")
         X_train = self.preprocessor.fit_transform(X_train_raw)
@@ -216,8 +226,19 @@ class MLPipeline:
         self,
         X_new: pd.DataFrame,
         model_path: Optional[str] = None,
+        decode_labels: bool = True,
     ) -> np.ndarray:
-        """推理预测"""
+        """
+        推理预测
+
+        Args:
+            X_new: 新数据
+            model_path: 模型路径
+            decode_labels: 是否将编码后的标签解码为原始字符串标签
+
+        Returns:
+            预测结果（如果 decode_labels=True 且目标曾被编码，则返回原始标签）
+        """
         if self.preprocessor is None:
             logger.info("Components not initialized. Calling setup() automatically...")
             self.setup()
@@ -227,7 +248,13 @@ class MLPipeline:
         X_processed = self.preprocessor.transform(X_new)
         if hasattr(self.feature_engineer, "_selector") and self.feature_engineer._selector:
             X_processed = self.feature_engineer.transform_selection(X_processed)
-        return predictor.predict(X_processed)
+
+        y_pred = predictor.predict(X_processed)
+
+        if decode_labels and self._target_encoded and self.preprocessor._label_encoder is not None:
+            y_pred = self.preprocessor.decode_target(y_pred)
+
+        return y_pred
 
 
 def main():
@@ -243,10 +270,6 @@ def main():
 
     setup_logging()
 
-    loader = DataLoader(Path(args.data).parent)
-    df, _ = loader.load(Path(args.data).name, args.target)
-    # reload with target
-    import pandas as pd
     fmt = Path(args.data).suffix.lower()
     reader = {".csv": pd.read_csv, ".parquet": pd.read_parquet}.get(fmt, pd.read_csv)
     df = reader(args.data)
