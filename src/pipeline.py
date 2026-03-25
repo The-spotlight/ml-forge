@@ -73,6 +73,10 @@ class MLPipeline:
         )
 
         model_type = model_cfg.get("type", "random_forest")
+        model_type_aliases = {
+            "logistic": "logistic_regression",
+        }
+        model_type = model_type_aliases.get(model_type, model_type)
         model_params = model_cfg.get("params", {}).get(model_type, {})
         train_cfg = self.config.get("training", {})
 
@@ -122,10 +126,23 @@ class MLPipeline:
 
         # 2. 训练/测试分割
         test_size = self.config.get("data", {}).get("test_size", 0.2)
-        X_train_raw, X_test_raw, y_train, y_test = train_test_split(
-            X, y, test_size=test_size, random_state=self.seed,
-            stratify=y if self.evaluator.task == "classification" else None,
-        )
+        stratify_param = y if self.evaluator.task == "classification" else None
+        try:
+            X_train_raw, X_test_raw, y_train, y_test = train_test_split(
+                X, y, test_size=test_size, random_state=self.seed,
+                stratify=stratify_param,
+            )
+        except ValueError as e:
+            if "stratify" in str(e) or "least populated class" in str(e):
+                logger.warning(
+                    f"Stratified split failed: {e}. Falling back to non-stratified split."
+                )
+                X_train_raw, X_test_raw, y_train, y_test = train_test_split(
+                    X, y, test_size=test_size, random_state=self.seed,
+                    stratify=None,
+                )
+            else:
+                raise
 
         # 3. 预处理
         logger.info("Step 1/4: Preprocessing...")
@@ -160,10 +177,8 @@ class MLPipeline:
         if hasattr(self.trainer.model, "predict_proba"):
             y_proba = self.trainer.model.predict_proba(X_test)
 
-        eval_metrics = self.config.get("evaluation", {}).get("metrics", {}).get(
-            self.config.get("evaluation", {}).get("task", "classification"),
-            None,
-        )
+        eval_task = eval_cfg.get("task", "classification")
+        eval_metrics = eval_cfg.get("metrics", {}).get(eval_task)
         eval_results = self.evaluator.evaluate(y_test, y_pred, y_proba, eval_metrics)
 
         # 8. 保存
