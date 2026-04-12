@@ -1,0 +1,30 @@
+{
+  "name": "ml-forge-ui",
+  "version": "2.3.0",
+  "description": "ML Forge Model Comparison UI and Logger",
+  "type": "module",
+  "scripts": {
+    "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js --coverage",
+    "test:watch": "node --experimental-vm-modules node_modules/jest/bin/jest.js --watch"
+  },
+  "devDependencies": {
+    "jest": "^29.7.0",
+    "@types/jest": "^29.5.12",
+    "jsdom": "^24.0.0",
+    "jest-environment-jsdom": "^29.7.0"
+  },
+  "jest": {
+    "testEnvironment": "jsdom",
+    "transform": {},
+    "moduleFileExtensions": ["js"],
+    "coverageThreshold": {
+      "global": {
+        "branches": 65,
+        "functions": 90,
+        "lines": 90,
+        "statements": 90
+      }
+    },
+    "coveragePathIgnorePatterns": ["/node_modules/"]
+  }
+}
