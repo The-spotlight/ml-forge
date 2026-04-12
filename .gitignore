@@ -7,6 +7,7 @@ models/*.joblib
 models/*.pkl
 models/*.pt
 models/*.onnx
+node_modules/
 
 # Reports (keep structure, ignore generated files)
 reports/*.html
