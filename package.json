@@ -1,0 +1,33 @@
+{
+  "name": "ml-forge",
+  "version": "2.3.0",
+  "description": "ML Forge - 机器学习工作流全栈解决方案",
+  "scripts": {
+    "test": "jest --coverage",
+    "test:watch": "jest --watch",
+    "test:ui": "jest tests/ui/ --coverage",
+    "test:logger": "jest tests/logger/ --coverage"
+  },
+  "devDependencies": {
+    "jest": "^29.7.0",
+    "jest-environment-jsdom": "^29.7.0"
+  },
+  "jest": {
+    "testEnvironment": "jsdom",
+    "coverageThreshold": {
+      "global": {
+        "branches": 85,
+        "functions": 90,
+        "lines": 90,
+        "statements": 90
+      }
+    },
+    "collectCoverageFrom": [
+      "ui/**/*.js",
+      "logger/**/*.js"
+    ],
+    "coveragePathIgnorePatterns": [
+      "/node_modules/"
+    ]
+  }
+}
